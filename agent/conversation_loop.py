@@ -595,6 +595,35 @@ def run_conversation(
     messages = _ctx.messages
     conversation_history = _ctx.conversation_history
     active_system_prompt = _ctx.active_system_prompt
+
+    # ── First turn: load handoff + evolution + recall for cross-session continuity ─
+    if not conversation_history:
+        try:
+            from agent.session_handoff import load_handoff_for_new_session, format_handoff_for_prompt
+            _turn_msg = original_user_message if isinstance(original_user_message, str) else ""
+            _handoff = load_handoff_for_new_session(_turn_msg)
+            if _handoff:
+                agent._handoff_context = format_handoff_for_prompt(_handoff)
+        except Exception:
+            pass
+        try:
+            from agent.evolution_injector import load_and_format_evolution
+            _evo_block = load_and_format_evolution(
+                original_user_message if isinstance(original_user_message, str) else ""
+            )
+            if _evo_block:
+                agent._evolution_context = _evo_block
+        except Exception:
+            pass
+        try:
+            from agent.memory_recall import load_and_format_recall
+            _recall_block = load_and_format_recall(
+                original_user_message if isinstance(original_user_message, str) else ""
+            )
+            if _recall_block:
+                agent._recall_context = _recall_block
+        except Exception:
+            pass
     effective_task_id = _ctx.effective_task_id
     turn_id = _ctx.turn_id
     current_turn_user_idx = _ctx.current_turn_user_idx
